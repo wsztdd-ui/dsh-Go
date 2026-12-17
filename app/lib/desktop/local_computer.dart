@@ -56,8 +56,12 @@ class LocalHostPlace {
     final env = Platform.environment;
     final home = Directory(env['USERPROFILE'] ?? env['HOME'] ?? '.');
     final exe = File(Platform.resolvedExecutable).parent.path;
-    final node = File('$exe/data/node/${Platform.isWindows ? 'node.exe' : 'node'}');
-    return LocalHostPlace(home: home, bundledNode: node.existsSync() ? node.path : null);
+    final macBundleNode = File('$exe/../Resources/node/node');
+    final dataNode = File('$exe/data/node/${Platform.isWindows ? 'node.exe' : 'node'}');
+    final bundled = (Platform.isMacOS && macBundleNode.existsSync())
+        ? macBundleNode.path
+        : (dataNode.existsSync() ? dataNode.path : null);
+    return LocalHostPlace(home: home, bundledNode: bundled);
   }
 }
 
@@ -166,11 +170,29 @@ class LocalHost {
   }
 
   Future<String> _node(String node, List<String> args, Duration timeout) async {
+    final env = <String, String>{...place.environment, 'HOME': place.home.path, 'USERPROFILE': place.home.path};
+    if (Platform.isMacOS) {
+      // Finder/Spotlight-launched macOS GUI apps have a minimal PATH; augment with common tool dirs
+      // so agent-host and spawned agents (claude, codex, dsh, git) resolve reliably.
+      final extra = <String>[
+        if (place.bundledNode != null) File(place.bundledNode!).parent.path,
+        '/opt/homebrew/bin',
+        '/usr/local/bin',
+        '${place.home.path}/.local/bin',
+        '${place.home.path}/.npm-global/bin',
+      ];
+      final basePath = place.environment['PATH'] ?? Platform.environment['PATH'] ?? '';
+      final current = basePath.split(':').where((e) => e.isNotEmpty).toList();
+      for (final dir in extra) {
+        if (!current.contains(dir)) current.add(dir);
+      }
+      env['PATH'] = current.join(':');
+    }
     final result = await Process.run(
       node,
       args,
       workingDirectory: place.root.path,
-      environment: {...place.environment, 'HOME': place.home.path, 'USERPROFILE': place.home.path},
+      environment: env,
       stdoutEncoding: utf8,
       stderrEncoding: utf8,
     ).timeout(timeout);
@@ -183,7 +205,11 @@ class LocalHost {
   /// The Node that comes with the app, else `node` 22 or newer on PATH.
   Future<String> _findNode() async {
     await place.root.create(recursive: true);
-    final candidates = [?place.bundledNode, 'node'];
+    final candidates = [
+      ?place.bundledNode,
+      'node',
+      if (Platform.isMacOS) ...['/opt/homebrew/bin/node', '/usr/local/bin/node'],
+    ];
     String? old;
     for (final candidate in candidates) {
       try {

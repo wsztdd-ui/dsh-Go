@@ -32,7 +32,7 @@ class DesktopWindow with WindowListener, TrayListener implements WindowControls 
 
   static const minimumSize = Size(880, 600);
   static const _defaultSize = Size(1180, 760);
-  static const _trayIcon = 'desktop/app_icon.ico';
+  static String get _trayIcon => Platform.isMacOS ? 'assets/desktop/tray_icon.png' : 'desktop/app_icon.ico';
   static const _closeToTrayKey = 'desktop.close_to_tray';
   static const _boundsKey = 'desktop.window_bounds';
   static const _maximizedKey = 'desktop.window_maximized';
@@ -44,7 +44,7 @@ class DesktopWindow with WindowListener, TrayListener implements WindowControls 
   ValueListenable<bool> get maximized => isMaximized;
 
   @override
-  bool get drawsKeys => true;
+  bool get drawsKeys => !Platform.isMacOS;
 
   /// Closing the window hides it to the tray (设置). Off, closing quits.
   final closeToTray = ValueNotifier(true);
@@ -103,7 +103,7 @@ class DesktopWindow with WindowListener, TrayListener implements WindowControls 
         minimumSize: minimumSize,
         center: bounds == null,
         titleBarStyle: TitleBarStyle.hidden,
-        windowButtonVisibility: false,
+        windowButtonVisibility: Platform.isMacOS,
       ),
       () async {
         if (bounds != null) await windowManager.setBounds(bounds);
@@ -124,7 +124,8 @@ class DesktopWindow with WindowListener, TrayListener implements WindowControls 
   Widget dragArea({required Widget child}) => isDesktop ? DragToMoveArea(child: child) : child;
 
   /// Edges and corners that resize a window drawn without a frame.
-  Widget resizeArea({required Widget child}) => isDesktop ? DragToResizeArea(child: child) : child;
+  Widget resizeArea({required Widget child}) =>
+      (isDesktop && !Platform.isMacOS) ? DragToResizeArea(child: child) : child;
 
   @override
   void minimize() => unawaited(windowManager.minimize());
@@ -374,7 +375,8 @@ class DesktopWindow with WindowListener, TrayListener implements WindowControls 
   void onWindowMoved() => _saveSoon();
 
   @override
-  void onTrayIconMouseDown() => unawaited(bringForward());
+  void onTrayIconMouseDown() =>
+      unawaited(Platform.isMacOS ? trayManager.popUpContextMenu() : bringForward());
 
   @override
   void onTrayIconRightMouseDown() => unawaited(trayManager.popUpContextMenu());
