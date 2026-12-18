@@ -52,3 +52,6 @@ runtime/ohos/process/build/
 # NodeMobile, the runtime archive and addon sources: tooling/ios/prepare-engine.sh
 app/ios/Engine/
 tooling/.node-cache/
+
+tooling/.pod-cache/
+dist/

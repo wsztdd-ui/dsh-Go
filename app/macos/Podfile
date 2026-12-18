@@ -29,6 +29,9 @@ flutter_macos_podfile_setup
 target 'Runner' do
   use_frameworks!
 
+  local_webrtc = File.expand_path('../../tooling/.pod-cache/WebRTC-SDK', __dir__)
+  pod 'WebRTC-SDK', :path => local_webrtc if File.exist?(File.join(local_webrtc, 'WebRTC-SDK.podspec.json'))
+
   flutter_install_all_macos_pods File.dirname(File.realpath(__FILE__))
   target 'RunnerTests' do
     inherit! :search_paths
